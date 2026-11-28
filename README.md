@@ -8,7 +8,7 @@ GPS, push, audio).
 ## Quick Start
 
 ```bash
-npm install
+yarn install
 npx expo run:android --device
 ```
 

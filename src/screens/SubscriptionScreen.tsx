@@ -1,7 +1,9 @@
-import React, {useEffect, useState} from "react";
+import React, {useEffect, useRef, useState} from "react";
 import {AppState, ScrollView, StyleSheet, TouchableOpacity, View} from "react-native";
 import * as Linking from "expo-linking";
 import {AppText as Text} from "../components/AppText";
+import MomoCheckoutSheet from "../components/MomoCheckoutSheet";
+import MomoMark from "../components/MomoMark";
 import {toMessage} from "../api/client";
 import {purchaseSubscription, type SubscriptionPlanId} from "../api/subscriptions";
 import {useAuth} from "../context/AuthContext";
@@ -22,6 +24,8 @@ type PendingPayment = {
     checkoutUrl: string;
 };
 
+type PaymentMethod = 'SEPAY' | 'MOMO';
+
 const FALLBACK_AMOUNTS: Record<SubscriptionPlanId, number> = {
     WEEKLY: 40000,
     MONTHLY: 200000,
@@ -38,6 +42,9 @@ export default function SubscriptionScreen() {
     const [notice, setNotice] = useState<string | null>(null);
     const [pending, setPending] = useState<PendingPayment | null>(null);
     const [waitingExpired, setWaitingExpired] = useState(false);
+    const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('SEPAY');
+    const [momoOpen, setMomoOpen] = useState(false);
+    const scrollRef = useRef<ScrollView>(null);
 
     const copy = lang === 'vi' ? {
         active: 'VIP đang hoạt động',
@@ -60,6 +67,13 @@ export default function SubscriptionScreen() {
         popular: 'Phổ biến nhất',
         current: 'Đang dùng',
         noToken: 'Vui lòng đăng nhập lại để tiếp tục.',
+        paymentMethod: 'Phương thức thanh toán',
+        sepay: 'SePay',
+        sepayHint: 'Cổng thanh toán trực tuyến',
+        momo: 'MoMo',
+        momoHint: 'Ví điện tử MoMo',
+        momoCta: 'Thanh toán bằng MoMo',
+        momoDemo: 'Giao dịch MoMo mô phỏng — chưa có thanh toán thật.',
         title: 'Chọn gói dịch vụ VIP',
         subtitle: 'Tận hưởng trọn vẹn các tính năng hỗ trợ và cứu hộ đường bộ 24/7',
         weekly: 'Gói Tuần',
@@ -93,6 +107,13 @@ export default function SubscriptionScreen() {
         popular: 'Most Popular',
         current: 'Current plan',
         noToken: 'Please sign in again to continue.',
+        paymentMethod: 'Payment method',
+        sepay: 'SePay',
+        sepayHint: 'Online checkout',
+        momo: 'MoMo',
+        momoHint: 'MoMo e-wallet',
+        momoCta: 'Pay with MoMo',
+        momoDemo: 'Mock MoMo checkout — no real payment was made.',
         title: 'Choose VIP Subscription Plan',
         subtitle: 'Enjoy full access to 24/7 roadside assistance features',
         weekly: 'Weekly Plan',
@@ -237,8 +258,29 @@ export default function SubscriptionScreen() {
         }
     };
 
+    const handlePay = () => {
+        if (paymentMethod === 'MOMO') {
+            if (!token) {
+                setError(copy.noToken);
+                return;
+            }
+            setError(null);
+            setNotice(null);
+            setMomoOpen(true);
+            return;
+        }
+        void handleSubscribe();
+    };
+
+    const handleMomoConfirm = () => {
+        setMomoOpen(false);
+        setNotice(copy.momoDemo);
+        scrollRef.current?.scrollTo({y: 0, animated: true});
+    };
+
     return (
-        <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <>
+        <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content}>
             <Text style={styles.headerTitle}>{copy.title}</Text>
             <Text style={styles.headerSubtitle}>{copy.subtitle}</Text>
 
@@ -311,16 +353,71 @@ export default function SubscriptionScreen() {
                 );
             })}
 
+            <Text style={styles.methodTitle}>{copy.paymentMethod}</Text>
             <TouchableOpacity
-                style={[styles.subscribeBtn, (busy || !token) && styles.subscribeBtnDisabled]}
-                onPress={() => { void handleSubscribe(); }}
+                style={[styles.methodCard, paymentMethod === 'SEPAY' && styles.methodCardActive]}
+                onPress={() => setPaymentMethod('SEPAY')}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{selected: paymentMethod === 'SEPAY'}}
+            >
+                <View style={[styles.methodIcon, styles.methodIconSepay]}>
+                    <Text style={styles.methodIconText}>QR</Text>
+                </View>
+                <View style={styles.methodInfo}>
+                    <Text style={styles.methodName}>{copy.sepay}</Text>
+                    <Text style={styles.methodHint}>{copy.sepayHint}</Text>
+                </View>
+                <View style={[styles.radio, paymentMethod === 'SEPAY' && styles.radioActive]}>
+                    {paymentMethod === 'SEPAY' && <View style={styles.radioDot} />}
+                </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+                style={[styles.methodCard, paymentMethod === 'MOMO' && styles.methodCardMomo]}
+                onPress={() => setPaymentMethod('MOMO')}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{selected: paymentMethod === 'MOMO'}}
+            >
+                <MomoMark size={40} />
+                <View style={styles.methodInfo}>
+                    <Text style={styles.methodName}>{copy.momo}</Text>
+                    <Text style={styles.methodHint}>{copy.momoHint}</Text>
+                </View>
+                <View style={[styles.radio, paymentMethod === 'MOMO' && styles.radioMomo]}>
+                    {paymentMethod === 'MOMO' && <View style={[styles.radioDot, styles.radioDotMomo]} />}
+                </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+                style={[
+                    styles.subscribeBtn,
+                    paymentMethod === 'MOMO' && styles.subscribeBtnMomo,
+                    (busy || !token) && styles.subscribeBtnDisabled,
+                ]}
+                onPress={handlePay}
                 disabled={busy || !token}
             >
                 <Text style={styles.subscribeBtnText}>
-                    {busy ? copy.opening : isVip ? copy.renew : copy.subscribe}
+                    {busy
+                        ? copy.opening
+                        : paymentMethod === 'MOMO'
+                            ? copy.momoCta
+                            : isVip
+                                ? copy.renew
+                                : copy.subscribe}
                 </Text>
             </TouchableOpacity>
         </ScrollView>
+        <MomoCheckoutSheet
+            visible={momoOpen}
+            lang={lang}
+            planName={planName(selectedPlan)}
+            amount={amountFor(selectedPlan)}
+            onClose={() => setMomoOpen(false)}
+            onConfirm={handleMomoConfirm}
+        />
+        </>
     );
 }
 
@@ -400,6 +497,31 @@ const styles = StyleSheet.create({
     planPrice: { fontSize: 18, fontWeight: 'bold', color: '#d97706' },
     periodText: { fontSize: 12, color: '#64748b', fontWeight: 'normal' },
     planDesc: { fontSize: 13, color: '#475569' },
+    methodTitle: { fontSize: 14, fontWeight: 'bold', color: '#0f172a', marginTop: 4, marginBottom: 10 },
+    methodCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        backgroundColor: '#ffffff',
+        borderWidth: 2,
+        borderColor: '#e2e8f0',
+        borderRadius: 14,
+        padding: 12,
+        marginBottom: 10,
+    },
+    methodCardActive: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+    methodCardMomo: { borderColor: '#a50064', backgroundColor: '#fdf2f8' },
+    methodIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+    methodIconSepay: { backgroundColor: '#e0f2fe' },
+    methodIconText: { color: '#0369a1', fontSize: 13, fontWeight: 'bold' },
+    methodInfo: { flex: 1 },
+    methodName: { fontSize: 14, fontWeight: 'bold', color: '#1e293b' },
+    methodHint: { fontSize: 12, color: '#64748b', marginTop: 2 },
+    radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#cbd5e1', alignItems: 'center', justifyContent: 'center' },
+    radioActive: { borderColor: '#16a34a' },
+    radioMomo: { borderColor: '#a50064' },
+    radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#16a34a' },
+    radioDotMomo: { backgroundColor: '#a50064' },
     subscribeBtn: {
         backgroundColor: '#f59e0b',
         paddingVertical: 16,
@@ -408,6 +530,7 @@ const styles = StyleSheet.create({
         marginTop: 10,
         marginBottom: 40,
     },
+    subscribeBtnMomo: { backgroundColor: '#a50064' },
     subscribeBtnDisabled: { opacity: 0.6 },
     subscribeBtnText: { color: '#ffffff', fontSize: 16, fontWeight: 'bold' },
 });
