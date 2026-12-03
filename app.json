@@ -49,7 +49,9 @@
       "expo-notifications",
       "expo-task-manager",
       "expo-audio",
-      "./plugins/withTransparentNavigationBar"
+      "./plugins/withTransparentNavigationBar",
+      "expo-splash-screen",
+      "expo-asset"
     ]
   }
 }

@@ -70,8 +70,8 @@ degradable) and the location plugin's background + foreground-service flags.
 
 ## Live shade notification
 
-`modules/nav-notification/` (local Expo module, `file:` dependency so it
-survives `prebuild --clean`): one `update(title, body, progress)` posting an
+`modules/nav-notification/` (local Expo module source in `modules/`): one
+`update(title, body, progress)` posting an
 ongoing notification on the `hazard` channel with a trip progress bar
 mirroring the nav card, plus `clear()`. `services/navShade.ts` wraps it with
 a silent Expo-Go-safe fallback. `NavigationScreen` pushes next-turn,

@@ -1,8 +1,10 @@
 import {expect, jest, test} from "@jest/globals";
 import {act, create, type ReactTestInstance} from "react-test-renderer";
 import {SafeAreaProvider, type Metrics} from "react-native-safe-area-context";
-import {Pressable, Text} from "react-native";import MoreScreen from "../../../src/screens/MoreScreen";
+import {Pressable, Text} from "react-native";
+import MoreScreen from "../../../src/screens/MoreScreen";
 import OnboardingScreen from "../../../src/screens/OnboardingScreen";
+import {TutorialProvider} from "../../../src/context/TutorialContext";
 import {en} from "../../../src/i18n/en";
 
 jest.mock("../../../src/context/AuthContext", () => ({
@@ -33,6 +35,11 @@ const mockNavigate = jest.fn();
 jest.mock("@react-navigation/native", () => ({
   useNavigation: () => ({navigate: mockNavigate, setOptions: () => undefined}),
   useFocusEffect: () => undefined,
+  createScreenFactory: () => () => null,
+}));
+
+jest.mock("@react-navigation/bottom-tabs", () => ({
+  useBottomTabBarHeight: () => 0,
 }));
 
 const metrics: Metrics = {
@@ -52,7 +59,9 @@ test("role picker stays unmounted until services opens", async () => {
   await act(async () => {
     renderer = create(
       <SafeAreaProvider initialMetrics={metrics}>
-        <MoreScreen />
+        <TutorialProvider>
+          <MoreScreen />
+        </TutorialProvider>
       </SafeAreaProvider>,
     );
   });
